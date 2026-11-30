@@ -1,4 +1,5 @@
 name: Render excavator pool build
+# Retry after restoring the full upstream kit in main.
 
 on:
   workflow_dispatch:
