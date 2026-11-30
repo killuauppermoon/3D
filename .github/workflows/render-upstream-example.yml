@@ -33,6 +33,8 @@ jobs:
       RY: ${{ inputs.resolution == '540' && '960' || inputs.resolution == '720' && '1280' || '1920' }}
       SPP: ${{ inputs.samples }}
       PROCS: "1"
+      FR: frames
+      QA: qa
       SEPTIC_DEVICE: CPU
       CAP_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
     steps:
@@ -79,6 +81,7 @@ jobs:
       - name: Encode original English captions and run QA
         run: |
           cd examples/video01-septic-system-en
+          source job.env
           bash finish.sh > logs/finish.log 2>&1
           tail -n 50 logs/finish.log
           test -s "$NAME.mp4"
