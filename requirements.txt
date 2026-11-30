@@ -1,2 +1,0 @@
-# The first render uses only Blender's bundled Python modules.
-# Add pinned packages here only when a later pipeline stage requires them.
