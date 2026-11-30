@@ -1,0 +1,89 @@
+name: Render excavator pool build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "examples/video04-excavator-pool-en/**"
+      - ".github/workflows/render-excavator-pool.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: excavator-pool-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      PY: python
+      RX: "540"
+      RY: "960"
+      SPP: "8"
+      FR: frames
+      QA: qa
+      PROCS: "1"
+      KIT_DEVICE: CPU
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+
+      - name: Install pinned Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install bpy==5.3.0 numpy==2.2.6 Pillow==11.2.1
+
+      - name: Prepare the upstream job folder
+        run: |
+          bash kit/newjob.sh "$GITHUB_WORKSPACE/examples/video04-excavator-pool-en"
+          cd examples/video04-excavator-pool-en
+          python kitjob.py
+          test "$(python kitjob.py | awk '{print $1}')" = "60.0"
+          mkdir -p frames logs qa
+
+      - name: Render original pool scene with animated excavator
+        run: |
+          cd examples/video04-excavator-pool-en
+          python pool_excavator_video.py anim "$RX" "$RY" "$SPP" frames 1 1800 > logs/render.log 2>&1
+          tail -n 40 logs/render.log
+          test "$(find frames -maxdepth 1 -name 'f_*.png' | wc -l)" -ge 1800
+
+      - name: Encode clean master
+        run: |
+          cd examples/video04-excavator-pool-en
+          ffmpeg -y -loglevel warning -framerate 30 -start_number 1 -i "frames/f_%05d.png" -vf "scale=1080:1920:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p" -frames:v 1800 -c:v libx264 -preset medium -crf 15 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart pool_clean_master.mp4
+          test -s pool_clean_master.mp4
+
+      - name: Burn English subtitles and validate the one-minute MP4
+        run: |
+          cd examples/video04-excavator-pool-en
+          ffmpeg -y -i pool_clean_master.mp4 -vf "subtitles=english_subtitles.srt:force_style='FontName=DejaVu Sans,FontSize=20,Outline=2,Shadow=1,Alignment=2,MarginV=100'" -an -t 60 -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -movflags +faststart excavator_builds_a_pool_en.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 excavator_builds_a_pool_en.mp4 | grep -E '^60(\.0+)?$'
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -of compact=p=0 excavator_builds_a_pool_en.mp4
+          test -s excavator_builds_a_pool_en.mp4
+
+      - name: Upload final video, clean master, and logs
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.2
+        with:
+          name: excavator-builds-a-pool-60s
+          path: |
+            examples/video04-excavator-pool-en/excavator_builds_a_pool_en.mp4
+            examples/video04-excavator-pool-en/pool_clean_master.mp4
+            examples/video04-excavator-pool-en/logs/*.log
+          if-no-files-found: error
+          retention-days: 7

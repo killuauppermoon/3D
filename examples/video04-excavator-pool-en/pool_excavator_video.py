@@ -393,25 +393,59 @@ pool_parts += skim + valve + [vcap] + tiles + lamps
 bpy.context.view_layer.update(); _inv = POOL.matrix_world.inverted()
 for o in pool_parts: o.parent = POOL; o.matrix_parent_inverse = _inv
 
-# ================================================================ camera: one continuous move, no hard cuts
-P_MASTER = orbit(82, 23, 18.5, (0.0, 1.0, -1.9))
-shot(0.0, T_BUT, orbit(82, 24, 19.6, (0.0, 1.2, -1.7)), P_MASTER, cut=True)                       # the hole, the water, "selamat"
-shot(T_BUT, T_FIX, orbit(87, 15, 15.5, (0.0, 0.6, -2.3)), mv=0.8)                                 # seepage and collapse, lower and closer
-shot(T_FIX, T_BOWL, orbit(70, 27, 15.5, (0.4, 1.6, -1.6)), mv=0.8)                                # rebar cage and concrete
-shot(T_BOWL, T_DAYS, P_MASTER, mv=0.9)                                                            # the giant bowl, 48 tonnes
-shot(T_DAYS, T_MOVE, orbit(88, 21, 16.5, (-0.2, 1.0, -1.8)), mv=0.8)                              # green soup
-shot(T_MOVE, T_PUMP, orbit(84, 20, 19.0, (3.0, 0.8, -1.9)), mv=0.8)                               # equipment arrives, skimmer at work
-shot(T_PUMP, T_SAND - 0.3, orbit(88, 11, 8.8, (6.5, 0.0, -0.75)), mv=0.9)                         # pump and pipes
-shot(T_SAND - 0.3, T_GERM, orbit(89, 6, 4.0, (CX - 0.15, 0.0, 0.70)), mv=0.8)                     # inside the sand filter
-shot(T_GERM, T_GROW, pose(CX, 1.6, 0.62, 0.50), mv=0.8)                                           # between the sand grains
-shot(T_GROW, T_SMELL, orbit(80, 24, 16.0, (-0.3, 1.6, -1.6)), mv=0.9)                             # algae, germs, chlorine
-shot(T_SMELL, T_TRAP, orbit(86, 18, 13.8, (0.2, 1.4, -1.5)), mv=0.8)                              # swimmers and the smell
-shot(T_TRAP, T_GW, P_MASTER, mv=0.8)                                                              # drained, ballast gone
-shot(T_GW, T_LEAK, orbit(88, 13, 17.5, (0.0, 0.6, -2.6)), mv=0.9)                                 # groundwater rises, the shell floats
-shot(T_LEAK, T_SAFE, orbit(87, 10, 4.9, (X_V + 0.15, 0.0, -2.35)), mv=1.0)                        # the valve
-shot(T_SAFE, T_TILE, orbit(86, 13, 9.5, (1.4, 0.4, -2.0)), mv=0.9)
-shot(T_TILE, T_NOW, P_MASTER, mv=0.8)                                                             # tiles, lights
-shot(T_NOW, DUR + 0.2, orbit(66, 25, 19.5, (0.3, 1.8, -1.5)), orbit(62, 26, 20.5, (0.3, 1.8, -1.5)), mv=1.2)   # hero shot at dusk
-if os.environ.get('KIT_PROBE'):
-    for nm, ps, pt in (('bubble', orbit(88, 13, 17.5, (0.0, 0.6, -2.6)), (-1.7, 1.5, 3.9)), ('tag ton', P_MASTER, (0.0, 2.0, 2.0)), ('sticker end', orbit(66, 25, 19.5, (0.3, 1.8, -1.5)), (0.3, 2.2, 2.5))): print('PROJ', nm, project(ps, pt))
+
+# ================================================================ tracked excavator: animated hydraulic digging
+# The model is deliberately built from the same native scene helpers as the original pool example.
+M_EXC_YELLOW = new_mat('excavator_safety_yellow', (1.0, 0.58, 0.035), 0.48, spec=0.35)
+M_EXC_DARK = new_mat('excavator_track_rubber', (0.035, 0.045, 0.055), 0.82)
+M_EXC_STEEL = new_mat('excavator_bucket_steel', (0.23, 0.28, 0.32), 0.38, spec=0.55)
+M_EXC_GLASS = new_mat('excavator_cab_glass', (0.035, 0.12, 0.17), 0.18, spec=0.65)
+M_EXC_LIGHT = new_mat('excavator_work_lights', (1.0, 0.82, 0.40), 0.28, emit=0.5)
+
+EX = empty('EXCAVATOR_ROOT', (-7.35, 2.55, 0.0))
+# Two continuous track belts, rollers and sprockets.
+for side, yy in (('near', -0.58), ('far', 0.58)):
+    box('EXC_TRACK_' + side, -1.65, 1.25, yy-0.22, yy+0.22, 0.08, 0.58, M_EXC_DARK, parent=EX)
+    for xx in (-1.22, -0.55, 0.12, 0.78):
+        wheel = cyl('EXC_ROLLER_' + side, (xx, yy, 0.32), 0.23, 0.12, M_EXC_STEEL, seg=16, smooth=True, parent=EX)
+        wheel.rotation_euler = (math.pi/2, 0, 0)
+    for xx in (-1.34, 0.95):
+        wheel = cyl('EXC_SPROCKET_' + side, (xx, yy, 0.34), 0.31, 0.16, M_EXC_DARK, seg=20, smooth=True, parent=EX)
+        wheel.rotation_euler = (math.pi/2, 0, 0)
+box('EXC_UNDERCARRIAGE', -1.35, 1.0, -0.48, 0.48, 0.52, 0.90, M_EXC_DARK, parent=EX)
+box('EXC_TURN_TABLE', -0.92, 0.92, -0.62, 0.62, 0.86, 1.12, M_EXC_STEEL, parent=EX)
+box('EXC_ENGINE_COVER', -1.10, -0.12, -0.58, 0.58, 1.08, 1.72, M_EXC_YELLOW, parent=EX)
+box('EXC_COUNTERWEIGHT', -1.48, -0.95, -0.52, 0.52, 1.08, 1.58, M_EXC_YELLOW, parent=EX)
+box('EXC_CAB_LOWER', -0.18, 0.82, -0.55, 0.55, 1.08, 1.42, M_EXC_YELLOW, parent=EX)
+box('EXC_CAB_GLASS_FRONT', 0.42, 0.77, -0.47, 0.47, 1.48, 2.28, M_EXC_GLASS, parent=EX)
+box('EXC_CAB_GLASS_SIDE', -0.10, 0.40, -0.56, -0.48, 1.48, 2.25, M_EXC_GLASS, parent=EX)
+box('EXC_CAB_ROOF', -0.18, 0.82, -0.57, 0.57, 2.25, 2.39, M_EXC_YELLOW, parent=EX)
+for xx in (0.25, 0.72):
+    lamp = box('EXC_WORK_LIGHT', xx, xx+0.16, -0.50, -0.42, 2.05, 2.18, M_EXC_LIGHT, parent=EX)
+# Boom, dipper and bucket are articulated around real pivots.
+BOOM = empty('EXC_BOOM_PIVOT', (0.68, 0.0, 1.70), parent=EX)
+box('EXC_MAIN_BOOM', 0.0, 2.10, -0.17, 0.17, -0.14, 0.14, M_EXC_YELLOW, origin='left', parent=BOOM)
+box('EXC_BOOM_HYDRAULIC', 0.25, 1.55, -0.22, -0.15, -0.02, 0.07, M_EXC_STEEL, parent=BOOM)
+DIPPER = empty('EXC_DIPPER_PIVOT', (2.02, 0.0, 0.0), parent=BOOM)
+box('EXC_DIPPER', 0.0, 1.62, -0.13, 0.13, -0.11, 0.11, M_EXC_YELLOW, origin='left', parent=DIPPER)
+box('EXC_DIPPER_ROD', 0.28, 1.34, 0.14, 0.20, -0.025, 0.035, M_EXC_STEEL, parent=DIPPER)
+BUCKET = empty('EXC_BUCKET_PIVOT', (1.58, 0.0, 0.0), parent=DIPPER)
+prism('EXC_BUCKET_SHELL', [(0.0,0.0),(0.58,0.0),(0.66,-0.28),(0.44,-0.58),(0.16,-0.46)], -0.30, 0.30, M_EXC_STEEL, parent=BUCKET)
+for yy in (-0.20, 0.0, 0.20):
+    tooth = box('EXC_BUCKET_TOOTH', 0.48, 0.72, yy-0.045, yy+0.045, -0.60, -0.48, M_EXC_STEEL, parent=BUCKET)
+# Hydraulic motion: scoop, curl, lift, swing and return for several digging passes.
+for t, a in ((0.0,0.20),(3.0,0.58),(6.0,0.72),(9.0,0.32),(12.0,0.62),(15.0,0.24),(18.0,0.52),(21.0,0.20),(24.0,0.18)):
+    key(BOOM, 'rotation_euler', t, (0.0, a, 0.0))
+for t, a in ((0.0,0.90),(3.0,1.12),(6.0,0.52),(9.0,1.20),(12.0,0.56),(15.0,1.10),(18.0,0.58),(21.0,0.90),(24.0,0.90)):
+    key(DIPPER, 'rotation_euler', t, (0.0, a, 0.0))
+for t, a in ((0.0,-0.15),(3.0,0.45),(6.0,0.92),(9.0,0.15),(12.0,0.92),(15.0,0.18),(18.0,0.88),(21.0,0.20),(24.0,0.20)):
+    key(BUCKET, 'rotation_euler', t, (0.0, a, 0.0))
+key(EX, 'location', 0.0, (-7.55, 2.55, 0.0))
+key(EX, 'location', 5.0, (-7.35, 2.55, 0.0))
+key(EX, 'location', 20.0, (-7.35, 2.55, 0.0))
+key(EX, 'location', 26.0, (-7.10, 2.55, 0.0))
+
+# ================================================================ camera: one wide continuous construction view
+P_MASTER = orbit(82, 24, 24.0, (-2.45, 1.0, -1.25))
+shot(0.0, DUR + 0.2, P_MASTER, P_MASTER, mv=0.8, cut=True)
 render_main()
